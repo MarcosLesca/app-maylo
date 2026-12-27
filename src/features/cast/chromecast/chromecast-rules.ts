@@ -8,6 +8,9 @@
 export const CHROMECAST_PROXY_MESSAGE =
   'Este video necesita pasar por el teléfono y eso todavía no anda con Chromecast. Probá con otra tele o con otro video.';
 
+/** Shown when the Chromecast cannot open a video (no "Duplicar la pantalla": it does not exist on iPhone). */
+export const CHROMECAST_LOAD_MESSAGE = 'El Chromecast no pudo abrir este video. Probá con otro video o con otra tele.';
+
 const YOUTUBE_HOSTS = ['youtube.com', 'youtu.be', 'youtube-nocookie.com', 'googlevideo.com'];
 
 function isYoutubeUrl(url: string): boolean {

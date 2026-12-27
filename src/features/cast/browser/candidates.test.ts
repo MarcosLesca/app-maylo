@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { CHROMECAST_LOAD_MESSAGE } from '../chromecast/chromecast-rules.ts';
+
 import {
   addCandidate,
   castErrorMessage,
@@ -173,4 +175,11 @@ test('a page change from another origin than the current page is ignored', () =>
     url: 'https://m.youtube.com/watch?v=jNQXAC9IVRw',
     title: 'x',
   });
+});
+
+test('a Chromecast load failure keeps its own message, without the Android-only screen mirroring tip', () => {
+  assert.equal(
+    castErrorMessage(new Error(CHROMECAST_LOAD_MESSAGE)),
+    'El Chromecast no pudo abrir este video. Probá con otro video o con otra tele.',
+  );
 });

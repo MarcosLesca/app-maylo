@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Device, MediaStatus, RemoteMediaClient } from 'react-native-google-cast';
 
-import { chromecastContentType } from './chromecast-rules';
+import { chromecastContentType, CHROMECAST_LOAD_MESSAGE } from './chromecast-rules';
 import { googleCast, type GoogleCast } from './google-cast';
 
 /**
@@ -127,9 +127,8 @@ export async function castToChromecast(
       autoplay: true,
       ...(media.startTime ? { startTime: media.startTime } : {}),
     });
-  } catch (cause) {
-    const detail = cause && typeof cause === 'object' && 'code' in cause ? `: ${String(cause.code)}` : '';
-    throw new Error(`LOAD falló${detail}`);
+  } catch {
+    throw new Error(CHROMECAST_LOAD_MESSAGE);
   }
 }
 

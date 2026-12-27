@@ -79,7 +79,8 @@
         "react-native-google-cast",
         {
           "receiverAppId": "CC1AD845",
-          "iosStartDiscoveryAfterFirstTapOnCastButton": false
+          "iosStartDiscoveryAfterFirstTapOnCastButton": false,
+          "androidNotificationsEnabled": false
         }
       ]
     ],

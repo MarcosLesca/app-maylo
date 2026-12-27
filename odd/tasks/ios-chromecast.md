@@ -24,10 +24,10 @@ can send a detected video to a Chromecast / Google TV from an iPhone (unsigned I
 
 - T1 (S1, S2, S3) — Chromecast target: `react-native-google-cast` (v5 beta, New Architecture; fall back to 4.9.1 if it
   does not install/type-check), discovery in the sheet, `chromecast` CastTarget + TargetControl, direct load, proxy-needed
-  message, cast UI visible when DLNA or Chromecast is available. Tests for the pure rules. Route: worker. Risk: item 5 (new native dependency). Commit: —
+  message, cast UI visible when DLNA or Chromecast is available. Tests for the pure rules. Route: worker. Risk: item 5 (new native dependency). Commit: bc878ef
 - T2 (S4, S5) — iOS build config in `app.json` (bundle id, infoPlist, google-cast plugin, notifications without remote
-  push on iOS, deployment target) + `.github/workflows/build-ios-unsigned.yml` + README "iPhone" section. Route: worker. Risk: item 5 (CI/build). Commit: —
-- T3 (all) — Independent verification + first CI run of the IPA workflow (needs push: user decision). Route: gentle-ai-verify. Commit: —
+  push on iOS, deployment target) + `.github/workflows/build-ios-unsigned.yml` + README "iPhone" section. Route: worker. Risk: item 5 (CI/build). Commit: 82e0861
+- T3 (all) — Independent verification + first CI run of the IPA workflow (needs push: user decision). Route: gentle-ai-verify. Verdict: S1-S6 pass in code; CI run and device tests pending (need push).
 
 ## Log
 
@@ -38,3 +38,7 @@ can send a detected video to a Chromecast / Google TV from an iPhone (unsigned I
 - L2 — Evidence: on iOS TvCast/WebGuard are null without crashing; every cast goes through `proxiedUrl` (fails on iOS);
   `castSupported = TvCast != null` hides cast UI. Default Media Receiver cannot send headers/cookies; HLS needs CORS;
   YouTube (googlevideo) very likely fails without a proxy. Runner: macos-26 / Xcode 26.6 (fallback xcode-27 image).
+- L3 — Verify (f99651f..82e0861): S1-S6 pass, no blockers. Fixed after it: Chromecast load failure has its own message
+  without "Duplicar la pantalla" (absent on iPhone); `androidNotificationsEnabled: false` to avoid a second Android
+  media notification. Open: bump app version (runtimeVersion appVersion 1.8.0) before releasing native builds; loadMedia has
+  no own timeout; a session can start after the 20 s connect timeout; CI on macos-26 and device tests unverified.
