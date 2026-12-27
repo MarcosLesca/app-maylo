@@ -1,0 +1,17 @@
+# Ad and pop-under domains seen on sites MayLo users browse that the upstream lists miss.
+# scripts/update-adblock-list.mjs adds them to modules/web-guard blocklist.txt.
+# One domain per line; a domain blocks its subdomains too. Note where each one was seen.
+# Do not add a video player's own host: blocking it breaks the player (powwideo.org is Powvideo's).
+
+# 2026-12-27, gnula.cc (ver-episode pages) and its embedded players
+ithielalture.com
+prudycrest.cfd
+potencetoph.cfd
+pctrally.click
+yamaexchange.com
+ixoraarsheen.rest
+flixcorn.sbs
+ahetxy.org
+img-place.com
+handwriteouchsinner.com
+elfishsubduenear.com

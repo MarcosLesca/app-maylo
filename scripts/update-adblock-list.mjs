@@ -17,7 +17,7 @@
 // subdomain of a blocked domain, or `$domain=` sites) are written as allow
 // lines (`@@host`, `@@host site,site`) that the native blocker honors.
 // Parsing is done by the same functions the app tests.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import https from 'node:https';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +74,8 @@ const MIN_COSMETIC_HOSTS = 5_000;
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const assets = join(root, 'modules/web-guard/android/src/main/assets/web-guard');
 const blocklistFile = join(assets, 'blocklist.txt');
+// Hand-picked ad domains the upstream lists miss (see the file's notes).
+const extraDomainsFile = join(root, 'scripts/adblock-extra-domains.txt');
 const cosmeticFile = join(assets, 'cosmetic.json');
 
 // node:https instead of fetch: Node 24's fetch (undici) sometimes crashes with an
@@ -117,6 +119,9 @@ for (const source of HOSTS_SOURCES) {
   console.log(`${source.name}: ${found.size} domains`);
   for (const name of found) domains.add(name);
 }
+const extraDomains = parseBlocklist(await readFile(extraDomainsFile, 'utf8'));
+console.log(`MayLo extra domains: ${extraDomains.size} domains`);
+for (const name of extraDomains) domains.add(name);
 
 const networkRules = createNetworkRules();
 const cosmeticRules = createCosmeticRules();
@@ -165,6 +170,7 @@ const header = [
   '# "@@host site,site" only on pages of those sites (filter-list exceptions).',
   '# Sources (licenses in modules/web-guard/THIRD_PARTY_NOTICES.md):',
   ...[...HOSTS_SOURCES, ...FILTER_SOURCES].map((source) => `#   ${describe(source)}`),
+  '#   MayLo extra domains: scripts/adblock-extra-domains.txt',
 ];
 await mkdir(assets, { recursive: true });
 await writeFile(blocklistFile, `${[...header, ...list, ...allowLines].join('\n')}\n`);

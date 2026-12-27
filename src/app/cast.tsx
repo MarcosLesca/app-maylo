@@ -40,6 +40,7 @@ import { CastSheet } from '@/features/cast/browser/cast-sheet';
 import { nowPlaying, nowPlayingText, type NowPlaying } from '@/features/cast/browser/now-playing';
 import { cosmeticRefreshScript, cosmeticScript } from '@/features/cast/browser/cosmetic-script';
 import { DETECTOR_SCRIPT } from '@/features/cast/browser/detector-script';
+import { DIALOG_SCRIPT } from '@/features/cast/browser/dialog-script';
 import {
   parseShareMessage,
   SHARE_SCRIPT,
@@ -77,7 +78,10 @@ const COSMETIC_URL = typeof WebGuard?.cosmeticStylesheetUrl === 'function' ? Web
 // Runs at document start in every frame: the cosmetic loader (when supported), the video detector
 // the Web Share polyfill (the WebView has no navigator.share, so sites hide their share button) and
 // the YouTube ad removal (its ads come from the video hosts, out of reach of host blocking).
+// The dialog silencer goes first, so no page script can show an alert/confirm/prompt
+// (ads use "Confirme Para Continuar" dialogs to get a tap that opens a pop-up).
 const PAGE_SCRIPT = [
+  DIALOG_SCRIPT,
   COSMETIC_URL ? cosmeticScript(COSMETIC_URL) : null,
   DETECTOR_SCRIPT,
   SHARE_SCRIPT,
