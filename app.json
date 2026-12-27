@@ -8,7 +8,16 @@
     "scheme": "maylo",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.pagoscasa.app",
+      "deploymentTarget": "16.4",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "MayLo busca las teles de tu Wi-Fi para mandarles videos.",
+        "NSBonjourServices": [
+          "_googlecast._tcp",
+          "_CC1AD845._googlecast._tcp"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -62,7 +71,15 @@
         {
           "icon": "./assets/images/notification-icon.png",
           "color": "#F26B3A",
-          "defaultChannel": "default"
+          "defaultChannel": "default",
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "react-native-google-cast",
+        {
+          "receiverAppId": "CC1AD845",
+          "iosStartDiscoveryAfterFirstTapOnCastButton": false
         }
       ]
     ],
