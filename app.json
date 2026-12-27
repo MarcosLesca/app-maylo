@@ -80,7 +80,8 @@
         {
           "receiverAppId": "CC1AD845",
           "iosStartDiscoveryAfterFirstTapOnCastButton": false,
-          "androidNotificationsEnabled": false
+          "androidNotificationsEnabled": false,
+          "androidPlayServicesCastFrameworkVersion": "22.3.1"
         }
       ]
     ],
