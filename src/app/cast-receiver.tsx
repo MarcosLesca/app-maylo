@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { Button, Field, Muted } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAuth } from '@/features/auth/auth-provider';
 import {
   useHubStatus,
   usePeerReachability,
@@ -48,6 +49,8 @@ function startErrorMessage(cause: unknown): string {
 export default function CastReceiverScreen() {
   const theme = useTheme();
   const { address, error, refresh, shared } = useReceiverHold();
+  // A caster's receiver is isolated (no other phones, no ESP32 hub): only its own address.
+  const caster = useAuth().member?.role === 'caster';
   const reachable = usePeerReachability(shared.receivers);
   const sharedProblem = sharedListText(shared.status);
   const report = useReceiverStatus(address != null);
@@ -108,6 +111,8 @@ export default function CastReceiverScreen() {
         </Text>
       </View>
 
+      {caster ? null : (
+      <>
       <Text style={[styles.section, { color: theme.text }]}>Los dos teléfonos</Text>
       {sharedProblem ? (
         <Text accessibilityLiveRegion="polite" style={[styles.note, { color: theme.textSecondary }]}>
@@ -144,6 +149,8 @@ export default function CastReceiverScreen() {
       </View>
 
       <HubSection />
+      </>
+      )}
 
       {connected ? (
         <Button label="Listo, volver al video" onPress={() => router.back()} />

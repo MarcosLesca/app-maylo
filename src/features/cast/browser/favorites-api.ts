@@ -1,13 +1,14 @@
+import { browserTables, getAccountRole } from '@/features/auth/account-role';
 import { supabase } from '@/lib/supabase';
 
 import { favoriteKey, type FavoriteInput } from './favorites';
 
-/** Browser favorites, shared by both members (RLS: public.is_member()). */
+/** Browser favorites: shared by both members (browser_favorites), private for a caster (caster_favorites). */
 export type Favorite = { id: string; url: string; title: string };
 
 export async function listFavorites(): Promise<Favorite[]> {
   const { data, error } = await supabase
-    .from('browser_favorites')
+    .from(browserTables(getAccountRole()).favorites)
     .select('id, url, title')
     .order('created_at', { ascending: false });
   if (error) throw error;
@@ -15,7 +16,7 @@ export async function listFavorites(): Promise<Favorite[]> {
 }
 
 export async function addFavorite(input: FavoriteInput): Promise<void> {
-  const { error } = await supabase.from('browser_favorites').insert(input);
+  const { error } = await supabase.from(browserTables(getAccountRole()).favorites).insert(input);
   if (error) throw error;
 }
 
@@ -24,6 +25,6 @@ export async function removeFavorite(saved: Favorite[], url: string): Promise<vo
   const key = favoriteKey(url);
   const ids = saved.filter((favorite) => favoriteKey(favorite.url) === key).map((favorite) => favorite.id);
   if (ids.length === 0) return;
-  const { error } = await supabase.from('browser_favorites').delete().in('id', ids);
+  const { error } = await supabase.from(browserTables(getAccountRole()).favorites).delete().in('id', ids);
   if (error) throw error;
 }

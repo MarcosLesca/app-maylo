@@ -128,6 +128,8 @@ function loadMembers(): Promise<string[]> {
     const { data, error } = await supabase
       .from('app_members')
       .select('display_name')
+      // Only full members appear on the hub; caster accounts never do.
+      .eq('role', 'member')
       .order('created_at', { ascending: true })
       .order('user_id', { ascending: true });
     if (error) throw error;

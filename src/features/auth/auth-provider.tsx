@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 
 import { supabase } from '@/lib/supabase';
 
-import { classifyMemberQuery, type Member, type MemberAccess } from './member-access';
+import { setAccountRole } from './account-role';
+import { classifyMemberQuery, isMissingRoleColumn, type Member, type MemberAccess } from './member-access';
 
 export type { Member, MemberAvatar } from './member-access';
 
@@ -34,10 +35,17 @@ async function checkMembership(userId: string): Promise<MemberAccess> {
   try {
     const result = await supabase
       .from('app_members')
+      .select('display_name, avatar, role')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!isMissingRoleColumn(result.error)) return classifyMemberQuery(result);
+    // Before 0019 there are no caster accounts: every allowlisted row is a full member.
+    const legacy = await supabase
+      .from('app_members')
       .select('display_name, avatar')
       .eq('user_id', userId)
       .maybeSingle();
-    return classifyMemberQuery(result);
+    return classifyMemberQuery({ ...legacy, data: legacy.data ? { ...legacy.data, role: 'member' } : null });
   } catch (error) {
     return { kind: 'error', message: error instanceof Error ? error.message : String(error) };
   }
@@ -49,6 +57,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const apply = useCallback(async (session: Session | null) => {
     if (!session) {
+      setAccountRole('member');
       if (!cancelled.current) setState((prev) => ({ ...prev, session: null, member: null, loading: false }));
       return;
     }
@@ -57,6 +66,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (cancelled.current) return;
 
     if (access.kind === 'member') {
+      setAccountRole(access.member.role);
       setState({ session, member: access.member, loading: false, accessError: null });
       return;
     }
