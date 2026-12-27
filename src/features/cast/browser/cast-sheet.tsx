@@ -1,6 +1,6 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,10 +9,14 @@ import { Icon } from '@/components/icon';
 import { Button, Field } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/features/auth/auth-provider';
+import { castSupported, chromecastSupported } from '@/features/cast/availability';
+import { chromecastReady, useChromecastDevices } from '@/features/cast/chromecast/chromecast-client';
+import { chromecastBlocker, isVideoDevice } from '@/features/cast/chromecast/chromecast-rules';
+import { ChromecastDiscoveryAnchor } from '@/features/cast/chromecast/discovery-anchor';
 import { parseIpv4, suggestsBrowserReceiver } from '@/features/cast/dlna';
 import {
-  castSupported,
   discoverRenderers,
+  dlnaSupported,
   INVALID_IP_MESSAGE,
   type DiscoveryReport,
   type Renderer,
@@ -30,7 +34,7 @@ import { youtubeVideoId } from '@/features/cast/youtube/video-id';
 import { useTheme } from '@/hooks/use-theme';
 
 import { castErrorMessage, foundLabel, videoKindLabel, type VideoCandidate } from './candidates';
-import { dlnaTarget, receiverTarget, type CastTarget } from './cast-target';
+import { chromecastTarget, dlnaTarget, receiverTarget, type CastTarget } from './cast-target';
 import { castVideo } from './cast-video';
 import type { NextEpisodeLink } from './next-episode';
 import type { NowPlaying } from './now-playing';
@@ -57,6 +61,12 @@ type Props = {
 };
 
 type Playing = { target: CastTarget; title: string; kind: string; from?: string };
+
+/** Without DLNA (iPhone) the list waits this long for Chromecasts before saying none answered. */
+const CHROMECAST_WAIT_MS = 8000;
+
+const CHROMECAST_EMPTY_MESSAGE =
+  'No encontramos ningún Chromecast. Revisá que esté prendido, en el mismo Wi-Fi y que MayLo tenga permiso de “Red local” en Ajustes.';
 
 /** Short plain-Spanish reason when a search found no TV; the details live in "Prueba de conexión". */
 function emptyMessage(report: DiscoveryReport | null): string {
@@ -121,12 +131,31 @@ export function CastSheet({
     }
   }
   // The TV browser receiver shows up in the list while its page reports state (S5).
-  const receiver = useReceiverStatus(visible && castSupported && !playing);
+  const receiver = useReceiverStatus(visible && dlnaSupported && !playing);
   const receiverAddress = receiver?.connected ? receiver.address : null;
+  // Chromecasts on the Wi-Fi (ios-chromecast S2), discovered while the TV list is shown.
+  const chromecastActive = visible && chromecastSupported && !playing;
+  const devices = useChromecastDevices(chromecastActive);
+  const chromecasts = chromecastReady()
+    ? devices.filter((device) => isVideoDevice(device.capabilities)).map(chromecastTarget)
+    : [];
+  const [castWaiting, setCastWaiting] = useState(false);
+  const [castSearched, setCastSearched] = useState(false);
+  const castWaitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (castWaitTimer.current) clearTimeout(castWaitTimer.current);
+    },
+    [],
+  );
   const targets: CastTarget[] = [
     ...renderers.map(dlnaTarget),
+    ...chromecasts,
     ...(receiverAddress != null ? [receiverTarget(receiverAddress)] : []),
   ];
+  // With DLNA (Android) its search drives the list state as before; Chromecasts just join the list.
+  const listSearching = dlnaSupported ? searching : castWaiting;
+  const listSearched = dlnaSupported ? searched : castSearched;
   // DIAL-only TV (VIDAA): it plays through its own browser instead (S6).
   const suggestBrowser = searched && !searching && receiverAddress == null && suggestsBrowserReceiver(report);
 
@@ -157,6 +186,23 @@ export function CastSheet({
     }
   };
 
+  // Chromecast discovery runs on its own while the sheet shows; this only times the “none found” text.
+  const waitForChromecasts = () => {
+    if (!chromecastSupported) return;
+    if (castWaitTimer.current) clearTimeout(castWaitTimer.current);
+    setCastWaiting(true);
+    castWaitTimer.current = setTimeout(() => {
+      castWaitTimer.current = null;
+      setCastWaiting(false);
+      setCastSearched(true);
+    }, CHROMECAST_WAIT_MS);
+  };
+
+  const searchAgain = () => {
+    if (dlnaSupported) search();
+    else waitForChromecasts();
+  };
+
   const searchIp = () => {
     const target = parseIpv4(ip);
     if (!target) {
@@ -169,7 +215,9 @@ export function CastSheet({
   // Search every time the sheet opens (even before a video shows up), unless a TV is already playing.
   const onShow = () => {
     setQueued(null);
-    if (castSupported && !playing) search();
+    if (playing) return;
+    if (dlnaSupported) search();
+    waitForChromecasts();
   };
 
   // One SOAP sequence at a time: interleaving Stop with SetAVTransportURI confuses the TV.
@@ -198,14 +246,16 @@ export function CastSheet({
   const castFrom = (target: CastTarget, resumeFrom: number | null) =>
     video &&
     run(target.id, async () => {
-      if (!(await castVideo(target, { ...video, title }, { chooseAudio }))) return;
+      // A Chromecast starts at the saved spot itself (load startTime); the others seek once playing.
+      const startsThere = target.kind === 'chromecast';
+      if (!(await castVideo(target, { ...video, title }, { chooseAudio, startTime: startsThere ? resumeFrom : null }))) return;
       const kind = kindLabel;
       startCastSession(target, {
         title,
         pageUrl,
         pageTitle,
         kind,
-        resumeFrom,
+        resumeFrom: startsThere ? null : resumeFrom,
         nextEpisode: nextEpisode ? { url: nextEpisode.url, label: nextEpisode.label } : null,
       });
       setPlaying({ target, title, kind });
@@ -217,6 +267,12 @@ export function CastSheet({
     // S4: separate audio and video only play on the TV browser receiver.
     if (isYoutube && target.kind === 'dlna') {
       setError(YOUTUBE_MESSAGES.dlna);
+      return;
+    }
+    // Phase 1 sends Chromecasts the URL itself: YouTube and cookie videos need the phone's proxy (S3).
+    const blocker = target.kind === 'chromecast' ? chromecastBlocker(video) : null;
+    if (blocker) {
+      setError(blocker);
       return;
     }
     const key = progressKey(pageUrl, title);
@@ -255,7 +311,8 @@ export function CastSheet({
 
   const pickAnother = () => {
     setPlaying(null);
-    search();
+    if (dlnaSupported) search();
+    waitForChromecasts();
   };
 
   const mirror = async () => {
@@ -284,6 +341,7 @@ export function CastSheet({
         accessibilityLabel={playing ? 'Control remoto' : 'Ver en la tele'}
         style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: Spacing.four + insets.bottom }]}>
         <View style={[styles.grab, { backgroundColor: theme.backgroundSelected }]} />
+        {chromecastActive ? <ChromecastDiscoveryAnchor /> : null}
         {playing ? null : (
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
             Ver en la tele
@@ -379,21 +437,23 @@ export function CastSheet({
                 {busy === target.id ? <ActivityIndicator color={theme.accent} /> : null}
               </Pressable>
             ))}
-            {searching ? (
+            {listSearching ? (
               <View accessibilityRole="progressbar" accessibilityLiveRegion="polite" style={styles.searching}>
                 <ActivityIndicator size="small" color={theme.accent} />
                 <Text style={[styles.muted, { color: theme.textSecondary }]}>
                   Buscando otras teles en tu Wi-Fi…
                 </Text>
               </View>
-            ) : searched && targets.length === 0 ? (
+            ) : listSearched && targets.length === 0 ? (
               <View style={styles.empty}>
                 <Text style={[styles.muted, { color: theme.textSecondary }]}>
-                  {suggestBrowser
-                    ? 'Tu tele está en el Wi-Fi pero no acepta videos por DLNA. Usá el navegador de la tele (abajo).'
-                    : emptyMessage(report)}
+                  {!dlnaSupported
+                    ? CHROMECAST_EMPTY_MESSAGE
+                    : suggestBrowser
+                      ? 'Tu tele está en el Wi-Fi pero no acepta videos por DLNA. Usá el navegador de la tele (abajo).'
+                      : emptyMessage(report)}
                 </Text>
-                <Button label="Buscar de nuevo" variant="secondary" onPress={() => search()} />
+                <Button label="Buscar de nuevo" variant="secondary" onPress={searchAgain} />
               </View>
             ) : null}
             {searched && !searching ? (
@@ -421,7 +481,7 @@ export function CastSheet({
           </>
         ) : null}
 
-        {castSupported && !playing ? (
+        {dlnaSupported && !playing ? (
           <Pressable
             accessibilityRole="button"
             accessibilityHint="Muestra la dirección para abrir en el navegador de la tele"
@@ -472,9 +532,12 @@ export function CastSheet({
           </Pressable>
         ) : null}
 
-        <Pressable accessibilityRole="link" onPress={openTestPanel} hitSlop={8} style={styles.diagnosis}>
-          <Text style={[styles.small, { color: theme.accentText }]}>Prueba de conexión</Text>
-        </Pressable>
+        {/* The connection test is for DLNA TVs; hidden on a phone with only Chromecast (iPhone). */}
+        {dlnaSupported || !castSupported ? (
+          <Pressable accessibilityRole="link" onPress={openTestPanel} hitSlop={8} style={styles.diagnosis}>
+            <Text style={[styles.small, { color: theme.accentText }]}>Prueba de conexión</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Modal>
   );

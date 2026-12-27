@@ -24,8 +24,11 @@ import { formatHms, parsePositionInfo } from './time';
 
 export type { DiscoveryReport, Renderer } from './dlna';
 
-/** False on iOS and on APKs that predate the native module. */
-export const castSupported = TvCast != null;
+/**
+ * DLNA TVs and the TV browser receiver: false on iOS and on APKs that predate the
+ * native module. Whether any cast UI shows lives in ../availability.ts (DLNA or Chromecast).
+ */
+export const dlnaSupported = TvCast != null;
 
 type TextResponse = { ok: boolean; status: number; text: string };
 

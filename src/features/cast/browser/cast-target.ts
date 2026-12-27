@@ -12,22 +12,41 @@ import {
   type Renderer,
 } from '../dlna-client';
 import { dlnaPlayback } from '../dlna';
+import {
+  chromecastMediaStatus,
+  chromecastPause,
+  chromecastPlay,
+  chromecastSeek,
+  chromecastSetMute,
+  chromecastSetVolume,
+  chromecastStop,
+} from '../chromecast/chromecast-client';
+import { chromecastPlayback } from '../chromecast/chromecast-rules';
 import { readState, sendCommand } from '../receiver/receiver-client';
 import { receiverFlags, receiverLabel, type ReceiverErrorDetail } from '../receiver/receiver-state';
 
 /**
- * Where a video can play: a DLNA TV found on the Wi-Fi, or the TV's own browser
- * with the receiver page open (S5). Both share the sheet and the remote.
+ * Where a video can play: a DLNA TV found on the Wi-Fi, the TV's own browser
+ * with the receiver page open (S5), or a Chromecast / Google TV (Default Media
+ * Receiver, ios-chromecast S2). All share the sheet and the remote.
  */
 export type CastTarget =
   | { kind: 'dlna'; id: string; name: string; renderer: Renderer }
-  | { kind: 'receiver'; id: string; name: string; address: string };
+  | { kind: 'receiver'; id: string; name: string; address: string }
+  | { kind: 'chromecast'; id: string; name: string; deviceId: string };
 
 export const dlnaTarget = (renderer: Renderer): CastTarget => ({
   kind: 'dlna',
   id: renderer.controlUrl,
   name: renderer.name,
   renderer,
+});
+
+export const chromecastTarget = (device: { deviceId: string; friendlyName: string }): CastTarget => ({
+  kind: 'chromecast',
+  id: `chromecast:${device.deviceId}`,
+  name: device.friendlyName || 'Chromecast',
+  deviceId: device.deviceId,
 });
 
 export const receiverTarget = (address: string): CastTarget => ({
@@ -69,7 +88,7 @@ export type TargetControl = {
    */
   settleMs: number;
   poll(): Promise<Playback>;
-  /** DLNA only: volume and mute read once; the receiver reports them on every poll. */
+  /** DLNA only: volume and mute read once; the receiver and Chromecast report them on every poll. */
   readVolume?: () => Promise<{ volume: number | null; muted: boolean | null }>;
   play(): Promise<void>;
   pause(): Promise<void>;
@@ -140,6 +159,43 @@ const receiverControl: TargetControl = {
   setMute: (muted) => sendCommand({ type: 'mute', muted }),
 };
 
+/**
+ * Polls read the session's last media status (local, cheap); the position advances
+ * from the moment that status arrived, since the library only updates it on changes.
+ */
+function chromecastControl(deviceId: string): TargetControl {
+  let seen: unknown = undefined;
+  let seenAt = 0;
+  return {
+    hasVolume: true,
+    pollWhilePaused: true,
+    // A load or command answers before the next status arrives (and it may still be the previous video's).
+    settleMs: 2000,
+    poll: async () => {
+      const status = chromecastMediaStatus(deviceId);
+      const now = Date.now();
+      if (status !== seen) {
+        seen = status;
+        seenAt = now;
+      }
+      return chromecastPlayback(status, now - seenAt);
+    },
+    play: () => chromecastPlay(deviceId),
+    pause: () => chromecastPause(deviceId),
+    stop: () => chromecastStop(deviceId),
+    seek: (seconds) => chromecastSeek(deviceId, seconds),
+    setVolume: (level) => chromecastSetVolume(deviceId, level),
+    setMute: (muted) => chromecastSetMute(deviceId, muted),
+  };
+}
+
 export function controlFor(target: CastTarget): TargetControl {
-  return target.kind === 'dlna' ? dlnaControl(target.renderer) : receiverControl;
+  switch (target.kind) {
+    case 'dlna':
+      return dlnaControl(target.renderer);
+    case 'chromecast':
+      return chromecastControl(target.deviceId);
+    default:
+      return receiverControl;
+  }
 }

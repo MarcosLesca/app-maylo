@@ -14,6 +14,7 @@ A private Android app for two people to keep the household in order:
   - **Lo último que vimos**: shared watch history (`browser_history`) on the browser start screen, under Favoritos.
   - **Ambient TV**: after 60 s idle, the TV browser receiver shows a clock and the countdown to the anniversary date set in the Aniversario tab (`couple_settings`).
   - **Reactions**: the remote has emoji and short-message buttons; they float on the other phone (any screen) and arrive as a push when its app is closed (`reactions`). They never show on the TV.
+  - **Chromecast / Google TV** (Android and iPhone, needs the APK or IPA built from this version): Chromecasts on the Wi-Fi appear in the cast sheet next to DLNA TVs and the TV browser receiver. The Chromecast plays the video URL directly (Google's Default Media Receiver, no phone proxy), so for now it only works with public video URLs; YouTube and sites that need cookies show a message instead.
   - **Background control** (needs the APK built from this version): while casting, a media notification (also on the lock screen) has −10 s, play/pause, +10 s and stop, the phone's volume buttons change the TV volume, and a foreground service keeps the proxy alive with the screen off. On Android 12 the volume buttons may not reach the TV (an OS limitation fixed in Android 13).
 
 ## Architecture
@@ -117,6 +118,7 @@ GitHub → repo → **Settings → Secrets and variables → Actions**.
 | `ota-update.yml` | push to `main` (code changes) | `eas update --branch production`: phones get it on next launch |
 | `release-apk.yml` | tag `v*` matching `app.json` version | builds the APK on the runner and creates a GitHub Release with it |
 | `supabase-keep-alive.yml` | every 3 days | pings Supabase so the free project is never paused |
+| `build-ios-unsigned.yml` | manual (Run workflow) | builds an unsigned iPhone `.ipa` as an artifact (see [iPhone](#iphone-no-paid-apple-account)) |
 
 ## Releasing
 
@@ -132,6 +134,23 @@ GitHub → repo → **Settings → Secrets and variables → Actions**.
 > The in-app APK check reads the GitHub API without a token, so `RELEASES_REPO` must be **public**. If this repo is private, leave the variable empty and install new APKs by hand from the Releases page.
 
 First-time EAS setup (once, on your machine): `npx eas-cli@latest login`, then `npx eas-cli@latest init` and `npx eas-cli@latest update:configure`, and commit the changes they make to `app.json`.
+
+## iPhone (no paid Apple account)
+
+The iPhone app is installed by hand with [Sideloadly](https://sideloadly.io) and a free Apple ID:
+
+1. GitHub → **Actions → Build iOS (unsigned) → Run workflow**. When it finishes, download the `MayLo-unsigned-ipa` artifact and unzip it to get `MayLo-unsigned.ipa`.
+2. On Windows, install iTunes (from Apple's website, not the Microsoft Store) and Sideloadly, plug in the iPhone and trust the computer.
+3. In Sideloadly, pick the `.ipa`, enter your Apple ID and press **Start**.
+4. On the iPhone: **Settings → Privacy & Security → Developer Mode** → on (the phone restarts), then **Settings → General → VPN & Device Management** → your Apple ID → **Trust**.
+5. Open MayLo and allow **Local Network** so it can find the Chromecast.
+
+Limits of a free Apple ID:
+
+- The app stops opening after **7 days**: re-install it with Sideloadly (same steps, data is kept).
+- At most **3 sideloaded apps** per Apple ID at a time.
+- **No push notifications** on iPhone (they need a paid account).
+- Phase 1 casts only to **Chromecast / Google TV**, and only videos with a public URL. YouTube and sites that need cookies do not cast yet, and the DLNA/TV browser proxy and ad blocking are Android-only for now.
 
 ## Push notifications
 

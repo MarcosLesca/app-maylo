@@ -1,0 +1,84 @@
+# Builds an unsigned Release .ipa (JS bundle embedded) for sideloading with Sideloadly
+# and a free Apple ID. No Apple account or EAS credits are used: the runner compiles
+# with code signing disabled and Sideloadly signs the app on the user's PC.
+# Trigger: Actions → "Build iOS (unsigned)" → Run workflow.
+name: Build iOS (unsigned)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Fallback if this image is unavailable or its Xcode is too old/new: `xcode-27`.
+    runs-on: macos-26
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+    steps:
+      - name: Check required secrets
+        run: |
+          missing=0
+          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY; do
+            if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; missing=1; fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate the iOS project
+        run: npx expo prebuild -p ios --clean --no-install
+
+      - name: Install pods
+        working-directory: ios
+        run: pod install
+
+      - name: Find workspace and scheme
+        id: project
+        run: |
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          if [ -z "$workspace" ]; then echo "::error::No .xcworkspace in ios/"; exit 1; fi
+          scheme=$(basename "$workspace" .xcworkspace)
+          echo "workspace=$workspace" >> "$GITHUB_OUTPUT"
+          echo "scheme=$scheme" >> "$GITHUB_OUTPUT"
+
+      # The "Bundle React Native code and images" build phase embeds the JS bundle,
+      # so the EXPO_PUBLIC_* values from the job env are inlined here.
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace "${{ steps.project.outputs.workspace }}" \
+            -scheme "${{ steps.project.outputs.scheme }}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package MayLo-unsigned.ipa
+        run: |
+          app=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)
+          if [ -z "$app" ]; then echo "::error::No .app in build/Build/Products/Release-iphoneos"; exit 1; fi
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          zip -qry MayLo-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MayLo-unsigned-ipa
+          path: MayLo-unsigned.ipa
+          if-no-files-found: error

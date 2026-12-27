@@ -150,6 +150,8 @@ export function castErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : '';
   // The YouTube messages (youtube/messages.ts) are already written for the user.
   if (/YouTube/.test(message)) return message;
+  // Chromecast failures (chromecast-rules.ts) are written for the user and never suggest screen mirroring.
+  if (/^El Chromecast/.test(message)) return message;
   if (/no respondió/i.test(message)) return 'La tele no respondió. Revisá que esté prendida y en el mismo Wi-Fi.';
   if (/falló/i.test(message)) return 'La tele no pudo abrir este video. Probá con otro o usá “Duplicar la pantalla”.';
   if (/network request failed/i.test(message))

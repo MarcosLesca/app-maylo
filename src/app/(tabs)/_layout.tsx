@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Dumbbell, Mustache } from '@/components/brand';
 import { Icon, type IconName } from '@/components/icon';
 import { useAuth } from '@/features/auth/auth-provider';
-import { castSupported } from '@/features/cast/dlna-client';
+import { castSupported } from '@/features/cast/availability';
 import { useDeliveryReceipts } from '@/features/messages/use-delivery-receipts';
 import { signOut } from '@/features/auth/sign-out';
 import { usePushNotifications } from '@/features/notifications/push';
@@ -39,7 +39,7 @@ function HeaderActions() {
   const theme = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      {/* Hidden on APKs built before the native cast module (an OTA update can reach them). */}
+      {/* Hidden without DLNA and Chromecast (Expo Go, APKs built before the native modules, reachable by OTA). */}
       {castSupported ? (
       <Pressable
         accessibilityRole="button"

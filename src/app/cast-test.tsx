@@ -4,9 +4,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { Button, Field, Muted, SectionTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { chromecastSupported } from '@/features/cast/availability';
 import {
-  castSupported,
   castUrl,
+  dlnaSupported,
   discoverRenderers,
   pause,
   play,
@@ -68,10 +69,15 @@ export default function CastTestScreen() {
       return 'ninguna TV respondió';
     });
 
-  if (!castSupported) {
+  // The panel tests DLNA only; a phone with just Chromecast (iPhone) lists it in “Ver en la tele”.
+  if (!dlnaSupported) {
     return (
       <Screen>
-        <Muted>Esta versión de la app no puede transmitir. Instalá la última versión para usarla.</Muted>
+        <Muted>
+          {chromecastSupported
+            ? 'Esta prueba es para teles con “Compartir contenido” (DLNA). Los Chromecast aparecen solos en “Ver en la tele”.'
+            : 'Esta versión de la app no puede transmitir. Instalá la última versión para usarla.'}
+        </Muted>
       </Screen>
     );
   }
