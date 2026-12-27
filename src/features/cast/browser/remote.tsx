@@ -7,6 +7,7 @@ import { dismissCastOffer, endCastSession, pollTarget, useCastSession } from '@/
 import { removeFromQueue, useCastQueue } from '@/features/cast/session/queue-api';
 import { QUEUE_FAILURE_MESSAGE, queuedByText } from '@/features/cast/session/queue-rules';
 import { clampSeek } from '@/features/cast/time';
+import { useAuth } from '@/features/auth/auth-provider';
 import { ReactionBar } from '@/features/reactions';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -70,6 +71,8 @@ export function CastRemote({ visible, target, title, kind, from = '', onStopped,
   const session = useCastSession();
   const mine = session.active && session.targetId === target.id;
   const queue = useCastQueue();
+  // Reactions go to the other member's phone; a caster account has nobody to send them to.
+  const caster = useAuth().member?.role === 'caster';
   const [removing, setRemoving] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -418,7 +421,7 @@ export function CastRemote({ visible, target, title, kind, from = '', onStopped,
         <PairButton label="Elegir otra tele" disabled={disabled} loading={busy === 'other'} onPress={pickAnother} />
       </View>
 
-      <ReactionBar />
+      {caster ? null : <ReactionBar />}
 
       {queue.items.length > 0 ? (
         <View style={styles.queue}>

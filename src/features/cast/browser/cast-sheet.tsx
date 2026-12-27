@@ -8,6 +8,7 @@ import { showDialog } from '@/components/dialog';
 import { Icon } from '@/components/icon';
 import { Button, Field } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAuth } from '@/features/auth/auth-provider';
 import { parseIpv4, suggestsBrowserReceiver } from '@/features/cast/dlna';
 import {
   castSupported,
@@ -101,6 +102,8 @@ export function CastSheet({
     const current = session.active ? session : null;
     return target && current ? { target, title: current.title, kind: current.kind, from: current.sender } : null;
   });
+  // A caster account has no shared queue (S1/S2): no "Agregar a la cola".
+  const caster = useAuth().member?.role === 'caster';
   const [queueing, setQueueing] = useState(false);
   const [queued, setQueued] = useState<string | null>(null);
   const [report, setReport] = useState<DiscoveryReport | null>(null);
@@ -330,6 +333,7 @@ export function CastSheet({
           />
         ) : hasVideo ? (
           <>
+            {caster ? null : (
             <Pressable
               accessibilityRole="button"
               accessibilityHint="La tele lo pasa sola cuando termina lo que está viendo"
@@ -352,6 +356,7 @@ export function CastSheet({
               </View>
               {queueing ? <ActivityIndicator color={theme.accent} /> : null}
             </Pressable>
+            )}
             {targets.map((target) => (
               <Pressable
                 key={target.id}

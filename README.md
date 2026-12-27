@@ -52,7 +52,7 @@ supabase/migrations/   # Schema, RLS policies, storage bucket
 ### 1. Supabase
 
 1. Create a project at [supabase.com](https://supabase.com) (free plan), region South America (São Paulo). Under **Security**: enable Data API, **disable** "Automatically expose new tables", enable automatic RLS.
-2. **SQL Editor** → paste and run every file in [`supabase/migrations/`](supabase/migrations/) in order (`0001_init.sql`, `0002_member_avatar.sql`, `0003_explicit_grants.sql`, `0004_push_notifications.sql`, `0005_messages.sql`, `0006_message_images.sql`, `0007_recomp.sql`, `0008_message_delivery.sql`, `0009_headless_message_push.sql`, `0010_food_wishlist_and_bulk.sql`, `0011_bulk_meal_notes.sql`, `0012_notify_every_change.sql`, `0013_browser_favorites.sql`, `0014_shared_bulk.sql`, `0015_cast_receivers.sql`, `0016_cast_queue_progress_history.sql`, `0017_anniversary_date.sql`, `0018_reactions.sql`). Without `0003` the app gets "permission denied", because tables are not exposed automatically.
+2. **SQL Editor** → paste and run every file in [`supabase/migrations/`](supabase/migrations/) in order (`0001_init.sql`, `0002_member_avatar.sql`, `0003_explicit_grants.sql`, `0004_push_notifications.sql`, `0005_messages.sql`, `0006_message_images.sql`, `0007_recomp.sql`, `0008_message_delivery.sql`, `0009_headless_message_push.sql`, `0010_food_wishlist_and_bulk.sql`, `0011_bulk_meal_notes.sql`, `0012_notify_every_change.sql`, `0013_browser_favorites.sql`, `0014_shared_bulk.sql`, `0015_cast_receivers.sql`, `0016_cast_queue_progress_history.sql`, `0017_anniversary_date.sql`, `0018_reactions.sql`, `0019_caster_role.sql`). Without `0003` the app gets "permission denied", because tables are not exposed automatically.
 3. **Authentication → Sign In / Providers**: disable "Allow new users to sign up".
 4. **Authentication → Users → Add user**: create both accounts (email + strong password, "Auto confirm").
 5. Add both users to the allowlist (SQL Editor). `avatar` is the mark shown at the top-left after signing in: `mustache` or `dumbbell`.
@@ -65,6 +65,14 @@ supabase/migrations/   # Schema, RLS policies, storage bucket
    ```
 
    To change it later: `update public.app_members set avatar = 'dumbbell' where display_name = 'Partner';`
+6. *(Optional)* **Cast-only account** for another house (no ESP32 hub needed). It opens straight into the cast browser and can only send videos to its TV. Its favorites and history are private: it never sees the members' data, and the members never see its favorites or history. It does not appear on the hub, and its TV receiver serves only its own phone. Create the user in **Authentication → Users**, then:
+
+   ```sql
+   insert into public.app_members (user_id, display_name, role)
+   select id, 'Casa', 'caster' from auth.users where email = 'casa@example.com';
+   ```
+
+   Order: run `0019_caster_role.sql` first, then publish the app update, then add the caster. The database enforces this (RLS, `0019_caster_role.sql`): `public.is_member()` is true only for `role = 'member'`. To remove access: `delete from public.app_members where display_name = 'Casa';`
 
 ### 2. Local environment (only for running on your machine)
 

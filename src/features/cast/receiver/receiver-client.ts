@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Device from 'expo-device';
 
 import TvCast from '../../../../modules/tv-cast';
+import { isCaster } from '@/features/auth/account-role';
 import { getAnniversaryDate } from '@/features/settings/couple-settings-api';
 
 import { clearHubTarget, setHubTarget } from './hub-client';
@@ -102,7 +103,7 @@ let heldUrl: string | null = null;
 
 export function setReceiverIdentity(next: { userId: string | null; name: string }): void {
   identity = next;
-  if (holders > 0 && heldUrl) setHubTarget(heldUrl, ownName());
+  if (holders > 0 && heldUrl && !isCaster()) setHubTarget(heldUrl, ownName());
 }
 
 const ownName = () => identity.name.trim() || Device.deviceName || Device.modelName || '';
@@ -118,7 +119,8 @@ export async function startReceiver(): Promise<ReceiverAddress> {
   servedAnniversary = date;
   const address = await TvCast.startReceiverAsync(key, html);
   // Register in the ESP32 hub while held (right after start and whenever the URL changes).
-  if (holders > 0) {
+  // A caster account (another house, S4) never registers in the hub.
+  if (holders > 0 && !isCaster()) {
     heldUrl = address.url;
     setHubTarget(address.url, ownName());
   }
@@ -146,7 +148,8 @@ export function syncSharedReceivers(address: ReceiverAddress, force = false): Pr
 async function syncNow(address: ReceiverAddress, force: boolean): Promise<void> {
   const userId = identity.userId;
   const name = identity.name.trim();
-  if (!userId) return;
+  // A caster's receiver stays isolated: it neither publishes nor reads cast_receivers (S5).
+  if (!userId || isCaster()) return;
   const now = Date.now();
   if (!force && lastSync && lastSync.url === address.url && lastSync.name === name && now - lastSync.at < SYNC_DEDUPE_MS) {
     return;
@@ -189,6 +192,8 @@ export function setReceiverAnniversary(date: string | null): Promise<void> {
 
 /** Reads the shared anniversary date; without the table (0017 not run) or network the page keeps the last one. Never rejects. */
 export async function refreshReceiverAnniversary(): Promise<void> {
+  // The couple's anniversary date is not shown on a caster's TV.
+  if (isCaster()) return;
   let date: string | null;
   try {
     date = await getAnniversaryDate();

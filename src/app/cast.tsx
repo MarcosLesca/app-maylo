@@ -20,6 +20,8 @@ import { showDialog } from '@/components/dialog';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAuth } from '@/features/auth/auth-provider';
+import { signOut } from '@/features/auth/sign-out';
 import { blockerLabel } from '@/features/cast/browser/adblock';
 import { displayAddress, resolveAddress } from '@/features/cast/browser/address';
 import {
@@ -89,6 +91,8 @@ type BlockedBanner = { kind: BlockedKind; host: string; url: string };
 export default function CastBrowserScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  // A caster account only has this screen (S3): favorites and history are its own, and it signs out here.
+  const caster = useAuth().member?.role === 'caster';
   // WebView's default generic types its props as `never`; `object` keeps the ref usable.
   const webView = useRef<WebView<object>>(null);
   // Host view around the WebView: its native tag lets TvCast find the android WebView.
@@ -175,7 +179,13 @@ export default function CastBrowserScreen() {
 
   const goBack = () => {
     if (canGoBack) webView.current?.goBack();
-    else router.back();
+    else if (caster) {
+      // There is no screen behind for a caster: back from a page returns to favorites.
+      setSource(null);
+      setUrl('');
+      setDraft('');
+      setEditing(true);
+    } else router.back();
   };
 
   // The hardware back button walks the page history first, like a browser.
@@ -203,7 +213,7 @@ export default function CastBrowserScreen() {
   };
 
   const confirmRemove = (item: Favorite) =>
-    showDialog(`¿Quitar "${item.title}" de favoritos?`, 'También se quita para el otro miembro.', [
+    showDialog(`¿Quitar "${item.title}" de favoritos?`, caster ? undefined : 'También se quita para el otro miembro.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Quitar',
@@ -520,7 +530,8 @@ export default function CastBrowserScreen() {
             <Text style={[styles.sectionTitle, { color: theme.text }]}>Favoritos</Text>
             {favorites.length === 0 ? (
               <Text style={[styles.stateText, styles.left, { color: theme.textSecondary }]}>
-                Todavía no hay favoritos. En una página, tocá la estrella de arriba para guardarla acá (los ven los dos).
+                Todavía no hay favoritos. En una página, tocá la estrella de arriba para guardarla acá
+                {caster ? '.' : ' (los ven los dos).'}
               </Text>
             ) : (
               favorites.map((item) => {
@@ -552,7 +563,9 @@ export default function CastBrowserScreen() {
             )}
             {history.length > 0 ? (
               <>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Lo último que vimos</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                  {caster ? 'Lo último que viste' : 'Lo último que vimos'}
+                </Text>
                 {history.map((item) => {
                   const label = favoriteLabel(item);
                   return (
@@ -585,6 +598,9 @@ export default function CastBrowserScreen() {
                   );
                 })}
               </>
+            ) : null}
+            {caster ? (
+              <Button label="Cerrar sesión" variant="secondary" onPress={confirmSignOut} />
             ) : null}
           </ScrollView>
         )}
@@ -815,6 +831,13 @@ const styles = StyleSheet.create({
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
+
+function confirmSignOut() {
+  showDialog('¿Cerrar sesión?', undefined, [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Cerrar sesión', style: 'destructive', onPress: () => void signOut() },
+  ]);
+}
 
 /** The phone's share sheet with a page's text and link; dismissing it is not an error. */
 function openShareSheet(request: ShareRequest) {

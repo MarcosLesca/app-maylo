@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { isCaster } from '@/features/auth/account-role';
 import { supabase } from '@/lib/supabase';
 
 import { claimedItem, oldestQueueItem, type QueueInsert } from './queue-rules';
@@ -45,6 +46,8 @@ async function loadNames(): Promise<Record<string, string>> {
 
 /** Reads the queue again (oldest first) and tells every subscriber. */
 export async function refreshQueue(): Promise<QueueItem[]> {
+  // A caster has no shared queue (RLS denies it): no query, nothing queued.
+  if (isCaster()) return [];
   const [{ data, error }, names] = await Promise.all([
     supabase.from('cast_queue').select(COLUMNS).order('created_at', { ascending: true }),
     loadNames().catch(() => snapshot.names),
@@ -58,7 +61,7 @@ export async function refreshQueue(): Promise<QueueItem[]> {
 /** Live queue while someone listens: realtime changes re-read the list. */
 export function subscribeQueue(listener: () => void): () => void {
   listeners.add(listener);
-  if (!channel) {
+  if (!channel && !isCaster()) {
     refreshQueue().catch(() => undefined);
     channel = supabase
       .channel('cast-queue')

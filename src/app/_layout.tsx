@@ -13,7 +13,9 @@ import { useTheme } from '@/hooks/use-theme';
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
-  const { session, loading } = useAuth();
+  const { session, member, loading } = useAuth();
+  // A caster account (S3) only reaches the cast browser and the TV connect screen.
+  const caster = session != null && member?.role === 'caster';
   useAppUpdates();
 
   useEffect(() => {
@@ -24,13 +26,18 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={session != null}>
+      {/* Full members start in the tabs; a caster account (S3) only has the cast screens. */}
+      <Stack.Protected guard={session != null && !caster}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="bills" options={{ headerShown: true, title: 'Gastos fijos', presentation: 'modal' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={session != null}>
         {/* The cast browser draws its own top bar (address pill + cast button). */}
         <Stack.Screen name="cast" options={{ title: 'Ver en la tele' }} />
         <Stack.Screen name="cast-test" options={{ headerShown: true, title: 'Prueba de conexión' }} />
         <Stack.Screen name="cast-receiver" options={{ headerShown: true, title: 'Conectar la tele' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={session != null && !caster}>
+        <Stack.Screen name="bills" options={{ headerShown: true, title: 'Gastos fijos', presentation: 'modal' }} />
         <Stack.Screen name="receipt" options={{ headerShown: true, title: 'Comprobante', presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={session == null}>

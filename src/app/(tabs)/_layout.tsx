@@ -6,9 +6,9 @@ import { Icon, type IconName } from '@/components/icon';
 import { useAuth } from '@/features/auth/auth-provider';
 import { castSupported } from '@/features/cast/dlna-client';
 import { useDeliveryReceipts } from '@/features/messages/use-delivery-receipts';
-import { unregisterPushToken, usePushNotifications } from '@/features/notifications/push';
+import { signOut } from '@/features/auth/sign-out';
+import { usePushNotifications } from '@/features/notifications/push';
 import { useTheme } from '@/hooks/use-theme';
-import { supabase } from '@/lib/supabase';
 import { showDialog } from '@/components/dialog';
 
 const tabIcon = (name: IconName) =>
@@ -25,11 +25,7 @@ function SignOutButton() {
       {
         text: 'Cerrar sesión',
         style: 'destructive',
-        onPress: async () => {
-          // Stop pushes to this phone before the session (and its RLS access) ends.
-          await unregisterPushToken().catch(() => undefined);
-          await supabase.auth.signOut();
-        },
+        onPress: () => void signOut(),
       },
     ]);
   return (
