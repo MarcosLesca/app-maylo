@@ -1,4 +1,5 @@
 import type { CastTarget } from '../browser/cast-target';
+import { CHROMECAST_PROXY_MESSAGE } from '../chromecast/chromecast-rules';
 import { proxiedUrls } from '../proxy';
 import { sendCommand } from '../receiver/receiver-client';
 import { STREAM_HEADERS } from './client';
@@ -26,6 +27,8 @@ export async function castYoutube(
   chooseAudio?: ChooseAudio,
 ): Promise<boolean> {
   if (target.kind === 'dlna') throw new Error(YOUTUBE_MESSAGES.dlna);
+  // Phase 1 has no proxy for Chromecast (ios-chromecast S3); castVideo refuses it first.
+  if (target.kind === 'chromecast') throw new Error(CHROMECAST_PROXY_MESSAGE);
   const resolved = await resolveYoutube(videoId);
   let streams = resolved.streams;
   if (chooseAudio && resolved.audioTracks.length > 1) {

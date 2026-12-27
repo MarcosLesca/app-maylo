@@ -20,7 +20,7 @@ import { RemoteProgress } from './remote-progress';
 type Props = {
   /** False while the sheet is closed: polling stops. */
   visible: boolean;
-  /** A DLNA TV or the TV browser receiver; same UI for both. */
+  /** A DLNA TV, the TV browser receiver or a Chromecast; same UI for all. */
   target: CastTarget;
   title: string;
   /** "Video MP4" / "Video HLS"; '' when another phone cast it. */
@@ -269,8 +269,8 @@ export function CastRemote({ visible, target, title, kind, from = '', onStopped,
     }
   };
 
-  // A queued video advanced on a DLNA TV: the session knows its title; the receiver reports its own.
-  const shownTitle = mine && target.kind === 'dlna' ? session.title : shown.title;
+  // A queued video advanced on a DLNA TV or a Chromecast: the session knows its title; the receiver reports its own.
+  const shownTitle = mine && target.kind !== 'receiver' ? session.title : shown.title;
   const shownFrom = mine && session.sender ? session.sender : shown.from;
   const shownKind = mine && session.kind ? session.kind : kind;
   const queueFailure = mine ? session.queueFailure : null;
