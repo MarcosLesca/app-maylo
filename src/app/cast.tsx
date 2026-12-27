@@ -182,6 +182,15 @@ export default function CastBrowserScreen() {
     if (canGoBack) webView.current?.goBack();
     else if (caster) {
       // There is no screen behind for a caster: back from a page returns to favorites.
+      // The WebView unmounts, so the next page gets a new native view: the ad blocker and
+      // the video detector must attach to it again (they were bound to the old one).
+      guardAttached.current = false;
+      frameScriptAdded.current = false;
+      topUrl.current = '';
+      setCandidates([]);
+      setFrames([]);
+      setBlockedCount(0);
+      setBanner(null);
       setSource(null);
       setUrl('');
       setDraft('');
@@ -600,10 +609,13 @@ export default function CastBrowserScreen() {
                 })}
               </>
             ) : null}
-            {caster ? (
-              <Button label="Cerrar sesión" variant="secondary" onPress={confirmSignOut} />
-            ) : null}
-            <DeveloperCredit />
+            {/* Pushed to the bottom of the screen when the lists leave room. */}
+            <View style={styles.startFooter}>
+              {caster ? (
+                <Button label="Cerrar sesión" variant="secondary" onPress={confirmSignOut} />
+              ) : null}
+              <DeveloperCredit />
+            </View>
           </ScrollView>
         )}
 
@@ -779,7 +791,8 @@ const styles = StyleSheet.create({
   },
   stateTitle: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
   stateText: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  start: { padding: Spacing.three, gap: Spacing.two, paddingBottom: Spacing.six },
+  start: { flexGrow: 1, padding: Spacing.three, gap: Spacing.two, paddingBottom: Spacing.six },
+  startFooter: { marginTop: 'auto', gap: Spacing.two, paddingTop: Spacing.four },
   startIntro: { alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.four },
   sectionTitle: { fontSize: 18, fontWeight: '700', marginTop: Spacing.two },
   left: { textAlign: 'left' },
