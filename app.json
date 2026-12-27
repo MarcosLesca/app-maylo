@@ -62,7 +62,8 @@
             "buildArchs": [
               "arm64-v8a"
             ],
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "# react-native-google-cast: Nitro creates these Kotlin classes by name from C++ (JNI), invisible to R8.\n-keep class com.margelo.nitro.googlecast.** { *; }\n-keep class com.margelo.nitro.** { *; }"
           }
         }
       ],
