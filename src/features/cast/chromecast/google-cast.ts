@@ -15,7 +15,14 @@ function hasNativeCast(): boolean {
     if (TurboModuleRegistry.get('NitroModules') == null) return false;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const nitro = require('react-native-nitro-modules') as typeof import('react-native-nitro-modules');
-    return nitro.NitroModules.hasHybridObject('CastTransport');
+    if (!nitro.NitroModules.hasHybridObject('CastTransport')) return false;
+    // The library creates the transport while its module loads, and Metro reports a failing
+    // module load as fatal even inside try/catch. Creating it here first is catchable: the
+    // 1.9.0 APK registers CastTransport but R8 stripped its Kotlin class
+    // (ClassNotFoundException), so Chromecast stays off there instead of blanking the cast
+    // screen. The probe only builds an object with empty listeners; it is never attached.
+    nitro.NitroModules.createHybridObject('CastTransport');
+    return true;
   } catch {
     return false;
   }
