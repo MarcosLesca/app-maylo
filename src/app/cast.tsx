@@ -17,6 +17,7 @@ import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react
 import type { ShouldStartLoadRequest, WebViewOpenWindowEvent } from 'react-native-webview/lib/WebViewTypes';
 
 import { showDialog } from '@/components/dialog';
+import { DeveloperCredit } from '@/components/developer-credit';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -602,6 +603,7 @@ export default function CastBrowserScreen() {
             {caster ? (
               <Button label="Cerrar sesión" variant="secondary" onPress={confirmSignOut} />
             ) : null}
+            <DeveloperCredit />
           </ScrollView>
         )}
 
