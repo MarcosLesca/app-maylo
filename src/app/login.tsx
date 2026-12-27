@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BrandMark, SunsetHero } from '@/components/brand';
+import { DeveloperCredit } from '@/components/developer-credit';
 import { Button, Field, Muted } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -59,6 +60,9 @@ export default function LoginScreen() {
           {canRetry ? <Button label="Reintentar" variant="secondary" onPress={retry} /> : null}
           <Button label="Ingresar" onPress={signIn} loading={loading} disabled={!email || !password} />
         </View>
+        <View style={styles.footer}>
+          <DeveloperCredit />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -75,4 +79,6 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
   },
   title: { fontSize: 32, fontWeight: '700' },
+  // Pushed to the bottom of the screen when the form leaves room.
+  footer: { marginTop: 'auto', paddingHorizontal: Spacing.four },
 });
