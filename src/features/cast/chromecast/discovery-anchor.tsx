@@ -1,6 +1,24 @@
+import { Component, type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 
 import { googleCast } from './google-cast';
+
+/**
+ * Keeps a failing Cast button from taking the whole cast screen down: a render
+ * error in the native button (react-native-google-cast 5.0.0-beta.0 rejects a
+ * missing tintColor on Android) only turns discovery off.
+ */
+class AnchorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 /**
  * Android only: the Cast framework discovers devices while a Cast button is on
@@ -12,12 +30,16 @@ export function ChromecastDiscoveryAnchor() {
   const CastButton = Platform.OS === 'android' ? googleCast()?.CastButton : undefined;
   if (!CastButton) return null;
   return (
-    <CastButton
-      pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={styles.anchor}
-    />
+    <AnchorBoundary>
+      <CastButton
+        // Required: without a color the library sends null and the native button throws.
+        tintColor="transparent"
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.anchor}
+      />
+    </AnchorBoundary>
   );
 }
 
